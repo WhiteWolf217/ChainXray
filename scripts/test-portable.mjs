@@ -40,6 +40,10 @@ try {
     return value;
   }
   await api("open", { name: "portable" });
+  const standalone = await api("reproduce");
+  assert.equal(standalone.output.status, "passed");
+  assert.equal(standalone.output.scope, "bundled-fixture");
+  assert.equal((await api("state")).lab.running, false);
   const captureToken = new URL(await api("pair")).hash.slice(1);
   const captureCall = (action, payload = {}) =>
     fetch(origin + "/api", {

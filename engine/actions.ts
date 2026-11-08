@@ -265,11 +265,16 @@ export function controller(root: string) {
       });
     }
     if (action === "reproduce") {
-      const f = ws
-        .rows()
-        .find((r) => r.output?.finding === "Unauthorized owner change");
-      if (!f) throw Error("Simulate the vault takeover first");
-      return ws.record(action, { evidence: f.id }, lab.reproduce());
+      // This Forge test creates its own fixture; it does not replay a workspace capture.
+      const result = lab.reproduce();
+      if (!result.output.includes("testUnauthorizedTakeover") || !/1 passed/.test(result.output))
+        throw Error("Forge did not confirm the bundled vault takeover. Check the local Forge and Solidity tools.");
+      return ws.record(action, { fixture: "fixtures/contracts/Vault.sol" }, {
+        ...result,
+        status: "passed",
+        scope: "bundled-fixture",
+        finding: "Unauthorized owner change",
+      });
     }
     if (action === "frame") {
       if (p.raw) p = unpack(p.raw);

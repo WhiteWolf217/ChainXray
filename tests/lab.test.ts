@@ -4,7 +4,26 @@ import { tmpdir } from "node:os";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { controller } from "../engine/actions.ts";
-import { rpc } from "../engine/lab.ts";
+import { rpc, status } from "../engine/lab.ts";
+
+test("vault reproduction runs from an empty workspace without starting a chain", async () => {
+  const act = controller(mkdtempSync(join(tmpdir(), "cx-reproduction-")));
+  await act("open", { name: "empty" });
+  try {
+    assert.equal((await act("state")).rows.length, 0);
+    const result = await act("reproduce");
+    assert.equal(result.output.status, "passed");
+    assert.equal(result.output.scope, "bundled-fixture");
+    assert.equal(result.input.fixture, "fixtures/contracts/Vault.sol");
+    assert.equal(result.input.evidence, undefined);
+    assert.match(result.output.output, /1 passed/);
+    assert.match(result.output.output, /testUnauthorizedTakeover/);
+    assert.equal(status().running, false);
+    assert.equal((await act("state")).rows[0].id, result.id);
+  } finally {
+    await act("close");
+  }
+});
 test("vault takeover is reproduced in Forge and isolated by rollback", async () => {
   const act = controller(mkdtempSync(join(tmpdir(), "cx-test-")));
   await act("open", { name: "lab" });

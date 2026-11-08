@@ -114,7 +114,7 @@ export function markdown(workspace: string, rows: any[]) {
   lines.push(
     "## Reproduction",
     "",
-    "Open the matching capture in Repeater. For the bundled vault deploy a fresh fixture, capture the takeover and run the edited request, then run the Forge reproduction from Findings.",
+    "Open a capture in Repeater for local simulation. Findings → Run vault reproduction independently tests the bundled vulnerable vault in Forge; it does not replay or verify captured live transactions.",
     "",
     "## Evidence",
     "",

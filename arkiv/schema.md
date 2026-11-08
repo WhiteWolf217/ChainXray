@@ -1,2 +1,2 @@
 # Schema
-chainxray.findings.v1: protocol (indexed string), category (indexed string), summary (string). The dedicated publishing wallet owns entities. Lifetime is seven days. Query is restricted to the specified publisher and at most 25 results. Raw evidence remains in local SQLite.
+chainxray.findings.v2: protocol (indexed string), category (indexed string), summary (non-indexed UTF-8 bytes). Arkiv strings have a 128-byte limit, so the complete preview summary is encoded as bytes on publication and decoded back to text when queried. The dedicated publishing wallet owns entities. Lifetime is seven days. Queries read v2 and legacy v1 (string summary) records for the specified publisher and show at most 25 results. Raw evidence remains in local SQLite.

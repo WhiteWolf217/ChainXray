@@ -1,7 +1,7 @@
 import {createPublicClient,createWalletClient,ExpirationTime} from '@arkiv-network/sdk';
-import {defineSchema,str} from '@arkiv-network/sdk/schema';
+import {defineSchema,str,bytes} from '@arkiv-network/sdk/schema';
 import {rabdi} from '@arkiv-network/sdk/chains';
-import {http,isAddress,formatEther} from 'viem';
+import {http,isAddress,formatEther,getAddress,hexToString} from 'viem';
 import {privateKeyToAccount} from 'viem/accounts';
 let sessionTestKey='',sessionAccessKey='';
 const testKey=()=>sessionTestKey||process.env.CHAINXRAY_ARKIV_TEST_KEY;
@@ -27,7 +27,10 @@ export function configureArkiv(value:unknown){
  if(access)sessionAccessKey=access;
  return arkivStatus();
 }
-export const Findings=defineSchema('chainxray.findings.v1',{protocol:str().indexed(),category:str().indexed(),summary:str()});
+// Arkiv str columns are limited to 128 UTF-8 bytes, even when not indexed.
+// Keep the complete preview in a bytes column; retain v1 reads for older publications.
+export const Findings=defineSchema('chainxray.findings.v2',{protocol:str().indexed(),category:str().indexed(),summary:bytes()});
+const LegacyFindings=defineSchema('chainxray.findings.v1',{protocol:str().indexed(),category:str().indexed(),summary:str()});
 // Deliberate allowlist: never export requests, addresses, signatures or free-form evidence.
 export function publicFinding(row:any){
  if(!row) throw Error('Select evidence first');
@@ -58,14 +61,22 @@ export async function publishFinding(value:ReturnType<typeof publicFinding>,fetc
   const client=createWalletClient({chain:rabdi({accessKey:accessKey()}),transport:http(undefined,{timeout:15000,retryCount:0,fetchFn}),account:privateKeyToAccount(key as any)});
   if(await client.getChainId()!==7794095)throw Error('Unexpected Arkiv network');
   if(await client.getBalance({address:client.account.address})===0n)throw Error('Insufficient funds');
-  return await client.createEntity(Findings,value,{expiration:ExpirationTime.fromDays(7)});
+  const published=await client.createEntity(Findings,{...value,summary:new TextEncoder().encode(value.summary)},{expiration:ExpirationTime.fromDays(7)});
+  return {...published,publisher:client.account.address,chainId:7794095,schema:'chainxray.findings.v2'};
  }catch(error){throw arkivQueryError(error,'publish');}
 }
 export async function queryFindings(owner:string,fetchFn:typeof fetch=fetch){
  owner=owner.trim();
- if(!isAddress(owner)) throw Error('Enter the publisher wallet address');
+ if(!isAddress(owner,{strict:false})) throw Error('Enter the publisher wallet address');
+ owner=getAddress(owner.toLowerCase());
  const client=createPublicClient({chain:rabdi({accessKey:accessKey()}),transport:http(undefined,{timeout:15000,retryCount:0,fetchFn})});
- return client.select({$key:true,protocol:true,category:true,summary:true}).from(Findings).ownedBy(owner).limit(25).fetch().catch(error=>{throw arkivQueryError(error);});
+ try{
+  const selection={$key:true,$owner:true,$expiresAt:true,protocol:true,category:true,summary:true} as const;
+  const current=await client.select(selection).from(Findings).ownedBy(owner).limit(25).fetch();
+  const legacy=await client.select(selection).from(LegacyFindings).ownedBy(owner).limit(25).fetch();
+  const entities=[...current.entities.map(row=>({...row,summary:{type:'str',value:hexToString(row.summary.value)}})),...legacy.entities].slice(0,25);
+  return {entities,blockNumber:current.blockNumber<legacy.blockNumber?current.blockNumber:legacy.blockNumber,skipped:current.skipped+legacy.skipped};
+ }catch(error){throw arkivQueryError(error);}
 }
 export function arkivQueryError(error:unknown,operation:'query'|'publish'='query'){
  const suffix=operation==='publish'?' If submission may have started, query this publisher before retrying to avoid duplicates.':'';
@@ -77,6 +88,7 @@ export function arkivQueryError(error:unknown,operation:'query'|'publish'='query
   if(status===429)return fail('Arkiv rate limit reached. Use an Arkiv Hub access key or wait before retrying.');
   if(current.code===-32601)return fail('Arkiv RPC does not support the requested method. Check SDK/network compatibility.');
   const details=[current.name,current.shortMessage,current.details,current.message].join(' ');
+  if(current.name==='InvalidValueError'||current.name==='SchemaValidationError')return fail('The observation does not match the Arkiv storage schema. Reopen the updated local app and generate its preview again.');
   if(/Unexpected Arkiv network/i.test(details))return fail('The RPC returned a different network. Expected Rabdi chain 7794095.');
   if(operation==='publish'&&/insufficient funds|InsufficientFunds/i.test(details))return fail('The configured publisher needs test GLM on Rabdi to pay publication fees. Fund the Publisher address shown in Arkiv connection.');
   if(operation==='publish'&&/reverted|ContractFunctionReverted/i.test(details))return fail('Arkiv rejected the publication during contract execution. Use Test connection, then check the publisher transaction in the Rabdi explorer.');

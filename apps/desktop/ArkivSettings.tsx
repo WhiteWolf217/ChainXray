@@ -1,8 +1,8 @@
 import React,{useState,useEffect} from 'react';
-export function ArkivSettings({api}:any){
+export function ArkivSettings({api,onChange}:any){
  const [testKey,setTestKey]=useState(''),[accessKey,setAccessKey]=useState(''),[status,setStatus]=useState<any>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[connection,setConnection]=useState<any>(null);
  useEffect(()=>{api('arkiv_status').then(setStatus).catch((e:any)=>setError(String(e)));},[]);
- const configure=async(clear=false)=>{setBusy(true);setError('');setConnection(null);try{setStatus(await api('arkiv_configure',clear?{clear:true}:{testKey,accessKey}));setTestKey('');setAccessKey('');}catch(e){setError(String(e));}finally{setBusy(false);}};
+ const configure=async(clear=false)=>{setBusy(true);setError('');setConnection(null);try{const next=await api('arkiv_configure',clear?{clear:true}:{testKey,accessKey});setStatus(next);onChange?.(next);setTestKey('');setAccessKey('');}catch(e){setError(String(e));}finally{setBusy(false);}};
  const check=async()=>{setBusy(true);setError('');setConnection(null);try{setConnection(await api('arkiv_check'));}catch(e){setError(String(e));}finally{setBusy(false);}};
  const connectionLabel=connection?'Reads verified':status.configured?'Publisher configured':'Not tested';
  return <details className="arkiv-connection">

@@ -1,8 +1,9 @@
 import { Evidence, markdown } from "./Evidence";
 import { UniswapPanel } from './UniswapPanel';
-import { ArkivSettings } from './ArkivSettings';
+import { SharedFindings } from './SharedFindings';
 import { LiveDapps } from './LiveDapps';
 import { RequestFlow } from './RequestFlow';
+import { VaultReproduction } from './VaultReproduction';
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -34,11 +35,6 @@ const pages = ['Live Dapps', 'Intercept', 'Web3 History', 'Request Flow', 'Decod
 const advancedPages = ['Home', 'Workspace setup', 'Sessions', 'Intruder', 'Scanner', 'Contracts', 'Simulator', 'Frames'];
 const pageLabels: Record<string, string> = { 'Live Dapps': 'Get started', 'Web3 History': 'Request history', Home: 'Local lab', Frames: 'Frame admission lab', 'Shared Findings': 'Share findings' };
 const pretty = (x: any) => JSON.stringify(x, null, 2);
-function SharedFindings({rows}:any){
- const [id,setId]=useState(''),[preview,setPreview]=useState<any>(null),[owner,setOwner]=useState(''),[result,setResult]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const execute=async(fn:any)=>{setBusy(true);setError('');try{await fn();}catch(e){setError(String(e));}finally{setBusy(false);}};
- return <section><h2>Share a sanitized observation</h2><p>Only the exact fields in the preview leave this device. Raw captures remain local. Published data is public; seven-day expiration does not erase copies.</p><select value={id} onChange={e=>{setId(e.target.value);setPreview(null);}}><option value="">Select swap or lifecycle evidence</option>{rows.filter((r:any)=>r.output?.uniswap || ["wallet_outcome","receipt_read","trace_read"].includes(r.kind)).map((r:any)=><option key={r.id} value={r.id}>{r.id.slice(0,12)} · {r.output.functionName || r.kind}</option>)}</select><button disabled={busy||!id} onClick={()=>execute(async()=>setPreview(await api('public_preview',{id})))}>Preview public fields</button>{preview&&<><pre>{pretty(preview)}</pre><button disabled={busy} onClick={()=>execute(async()=>setResult(await api('arkiv_publish',{id,confirmation:JSON.stringify(preview)})))}>Publish preview to Rabdi testnet</button><button onClick={()=>save('public-observation.json',pretty(preview))}>Export sanitized JSON offline</button></>}<h2>Find published observations</h2><input aria-label="Publisher wallet" placeholder="Publisher wallet address" value={owner} onChange={e=>setOwner(e.target.value)}/><button disabled={busy} onClick={()=>execute(async()=>setResult(await api('arkiv_query',{owner})))}>Query Arkiv</button><p>{error}</p>{result&&<pre>{pretty(result)}</pre>}</section>;
-}
 function InterceptPanel({onRepeater}:any) {
  const [rows,setRows]=useState<any[]>([]),[error,setError]=useState(''),[selected,setSelected]=useState('');
  useEffect(()=>{const refresh=()=>api('intercept_list').then(setRows).catch(e=>setError(String(e)));refresh();const t=setInterval(refresh,1000);return()=>clearInterval(t);},[]);
@@ -100,7 +96,7 @@ function App() {
   const action = (label: string, key: string) =>
     button(label, () => run(key, JSON.parse(draft)));
   const { rows, lab, workspace } = state;
-  const findings = rows.filter((r: any) => r.output?.finding);
+  const findings = rows.filter((r: any) => r.output?.finding && r.kind !== 'reproduce');
   function navigate(p: string) {
     setPage(p);
     setSelected(null);
@@ -350,13 +346,15 @@ function App() {
               </section>
             )}
             {page === "Findings" && (
+              <>
               <section>
                 <h2>
                   Deterministic findings
                 </h2>
                 {list(findings)}
-                {button("Run vault reproduction", () => run("reproduce"))}
               </section>
+              <VaultReproduction key={workspace} api={api} rows={rows} onRefresh={refresh}/>
+              </>
             )}
             {page === "Reports" && (
               <section>
@@ -385,8 +383,7 @@ function App() {
                 />
               </section>
             )}
-            {page === 'Shared Findings' && <SharedFindings rows={rows}/>}
-            {page === 'Shared Findings' && <section><ArkivSettings api={api}/></section>}
+            {page === 'Shared Findings' && <SharedFindings key={workspace} rows={rows} api={api} onRefresh={refresh} onExport={save}/>}
             {page === 'Uniswap API' && <UniswapPanel api={api} rows={rows} onEvidence={async()=>{await refresh();}}/>}
             {page === 'Live Dapps' && <LiveDapps api={api} onNavigate={navigate}/>}
           </>
