@@ -1,4 +1,19 @@
 # ChainXray Desktop
+
+ChainXray is a Burp Suite–style workbench for authorized offensive security testing of Web3 applications. It focuses on the boundary between a dapp and its wallet: the JSON-RPC requests the dapp asks the wallet to approve. Inspect supported requests before wallet approval, validate assumptions in a disposable local lab, and preserve evidence for review.
+
+## The testing workbench
+
+| Tool | What you can examine |
+| --- | --- |
+| **Intercept** | Hold supported dapp-to-wallet requests and inspect the method, destination, calldata, and decoded fields where available. Forward a held request to the wallet or drop it. |
+| **Request history and Request Flow** | Review captured requests and correlate them with supported wallet outcomes, receipts, and mined contract call traces when the RPC supports tracing. |
+| **Repeater** | Run an individual unsigned request against the local Anvil lab and compare the resulting state with the starting state. |
+| **Intruder** | Compare outcomes across a bounded set of unsigned request variations in the local lab. Each case uses its own snapshot. |
+| **Findings and Reports** | Review and export workspace evidence from the local SQLite archive. Optionally publish an allowlisted summary through Arkiv. |
+
+The live browser workflow supports Ethereum Sepolia and selected injected-wallet and MetaMask SDK paths. Signing and approval stay in the wallet. Repeater and Intruder run on the disposable local chain, with no automatic fork of a live network. Use ChainXray on applications and environments you own or have explicit permission to test.
+
 See [Mumbai integrations](docs/mumbai-integrations.md) for Uniswap inspection, sanitized sharing and Arkiv setup, including remaining live-demo requirements.
 
 ## CROPS
@@ -8,9 +23,7 @@ See [Mumbai integrations](docs/mumbai-integrations.md) for Uniswap inspection, s
 - P: Captures stay in local SQLite. The new public-sharing path exports only three allowlisted fields after preview. Arkiv learns the publishing account, public summary and network metadata. RPCs and optional AI providers have separate visibility; this is not anonymous RPC.
 - S: Wallet signing stays in the wallet. A dedicated Arkiv test key is supplied through the engine environment. Local files are not encrypted, and the browser hook is an inspection tool, not a tamper-proof defense against hostile pages.
 
-A local Web3 investigation workbench for Windows x64. A disposable Anvil chain, deliberately vulnerable vault, Forge reproduction and SQLite evidence archive support an end-to-end offline lab.
-
-## Real-world use: investigating a swap
+## Security testing example: inspecting a swap
 
 The Uniswap API integration provides a reference quote that a developer can compare with a captured wallet request and its execution results. The standalone quote form demonstrates API connectivity; its debugging value comes from using that quote alongside transaction evidence.
 
@@ -27,7 +40,7 @@ Together, these can help investigate incorrect token units, unexpected recipient
 
 **Planned: “Inspect this swap.”** From a captured request, extract supported swap parameters, fetch a reference quote and display a readable comparison beside the request and execution results. Ask for missing information only when decoding cannot supply it. Automatic parameter extraction into the quote form and automatic quote-versus-transaction comparison are not implemented yet.
 
-## Run the lab
+## Run ChainXray on Windows x64
 For the standalone Windows workbench, open **release/ChainXray Desktop/ChainXray.exe**. Keep its `resources` folder alongside it. This opens a native application window, without a Chrome tab. Windows WebView2 Runtime is required. Run `node scripts/package-desktop.mjs` to refresh this package using the existing native executable and current application resources; rebuild the native executable first if Rust code changes.
 
 Open Browser launches the bundled Chromium with the ChainXray extension and MetaMask at the live Uniswap interface. Live Dapps lets you enter another HTTPS dapp URL. Browser sessions currently require Ethereum Sepolia (11155111), selected in the wallet and dapp. The built-in test dapp is no longer served. See [live dapp instructions](docs/live-dapps.md).
